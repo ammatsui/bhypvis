@@ -152,7 +152,7 @@ pub struct Context {
         }
 
         /// Replace the outer hole by the inner shape, gluing along their
-        /// ordered boundary ports instead of requiring the graphs to be isomorphic.
+        /// ordered boundary ports
         pub fn compose(&self, inner: &Context) -> Result<Context, ContextError> {
             let outer_hole_interface = BHyp_with_interface::from_bhyp(self.hole().clone());
             let (interface, interface_to_hole) =
@@ -834,21 +834,10 @@ pub fn apply_substitution_to_span(
 
                 // sanity check
                 assert!(are_isomorphic(subst_span.left(), &instantiated_left.bhyp()));
+                assert!(are_isomorphic(subst_span.right(), &instantiated_right.bhyp()));
             }
 
-            // let left_bhyp = instantiated_left.bhyp().clone();
-            // let right_bhyp = instantiated_right.bhyp().clone();
-
-
-            // let instantiated_span = Span {
-            //     left: left_bhyp,
-            //     middle: self.span.middle.clone(),
-            //     right: right_bhyp,
-            //     to_l: k_to_left,
-            //     to_r: k_to_right,
-            // };
-
-            InstantiatedRewriteRule::new(subst_span)
+              InstantiatedRewriteRule::new(subst_span)
         }
 
         /// Instantiate, check context, and apply DPO-I.
@@ -1657,9 +1646,6 @@ mod rewrite_tests {
 
         // ------------------------------------------------------------------
         // Build K.
-        //
-        // For this test we use the minimal discrete interface preserving only
-        // the outside/result node of the redex.
         // ------------------------------------------------------------------
 
         let mut k = BHyp::new();
@@ -1963,5 +1949,433 @@ mod rewrite_tests {
             .unwrap();
 
         assert!(are_isomorphic(inst.right(), &expected_r));
+    }
+}
+
+
+#[cfg(test)]
+mod writeup_beta1_example {
+    use super::*;
+    use std::fmt::Write as _;
+
+    use crate::visualisation::{
+        bhyp_to_dot_with_name,
+        bhyp_to_subgraph,
+        morphism_to_dot_with_labels,
+        DotConfig,
+    };
+
+    use std::fs;
+    use std::path::Path;
+    use std::process::Command;
+
+    const DIR: &str = "beta_rewr_ex";
+
+    fn emit(name: &str, dot: &str) {
+        let dir = Path::new(DIR);
+        fs::create_dir_all(dir).expect("create output dir");
+        let dot_file = dir.join(format!("{}.dot", name));
+        fs::write(&dot_file, dot).expect("write .dot");
+        for fmt in ["-Tpng", "-Tpdf"] {
+            let ext = &fmt[2..];
+            let out = dir.join(format!("{}.{}", name, ext));
+            let _ = Command::new("dot")
+                .args([fmt, dot_file.to_str().unwrap(), "-o", out.to_str().unwrap()])
+                .output();
+        }
+    }
+
+    /// Combined span diagram: K at top, L bottom-left, R bottom-right,
+    /// with bold cluster arrows and dotted node-identity arrows.
+    fn span_to_dot(span: &Span, cfg: &DotConfig) -> String {
+        let mut dot = String::new();
+        writeln!(dot, "digraph RuleSpan {{").unwrap();
+        writeln!(dot, "  fontname=\"Helvetica\";").unwrap();
+        writeln!(dot, "  fontsize=14;").unwrap();
+        writeln!(dot, "  compound=true;").unwrap();
+        writeln!(dot, "  newrank=true;").unwrap();
+        writeln!(dot, "  rankdir=TB;").unwrap();
+        writeln!(dot).unwrap();
+
+        // K at the top
+        dot.push_str(&bhyp_to_subgraph(
+            span.middle(), "K", "K", "lightgreen", "k", cfg,
+        ));
+        writeln!(dot).unwrap();
+
+        // L and R at the bottom
+        dot.push_str(&bhyp_to_subgraph(
+            span.left(), "L", "L = app(λx. M[x], V)", "lightyellow", "l", cfg,
+        ));
+        writeln!(dot).unwrap();
+        dot.push_str(&bhyp_to_subgraph(
+            span.right(), "R", "R = M[V]", "lightcyan", "r", cfg,
+        ));
+        writeln!(dot).unwrap();
+
+        // Force L and R on the same rank
+        writeln!(dot, "  {{ rank=same; l_anchor; r_anchor; }}").unwrap();
+        writeln!(dot).unwrap();
+
+        // Span morphisms K → L, K → R
+        writeln!(
+            dot,
+            "  k_anchor -> l_anchor [ltail=cluster_K, lhead=cluster_L, \
+             style=bold, penwidth=2, label=\"  \"];"
+        ).unwrap();
+        writeln!(
+            dot,
+            "  k_anchor -> r_anchor [ltail=cluster_K, lhead=cluster_R, \
+             style=bold, penwidth=2, label=\"  \"];"
+        ).unwrap();
+        writeln!(dot).unwrap();
+
+        // Dotted identity arrows showing which nodes K identifies
+        for (&k_node, &l_node) in span.to_l.on_nodes() {
+            writeln!(
+                dot,
+                "  k_n{} -> l_n{} [style=dotted, color=forestgreen, \
+                 constraint=false, penwidth=1.5];",
+                k_node.0, l_node.0,
+            ).unwrap();
+        }
+        for (&k_node, &r_node) in span.to_r.on_nodes() {
+            writeln!(
+                dot,
+                "  k_n{} -> r_n{} [style=dotted, color=forestgreen, \
+                 constraint=false, penwidth=1.5];",
+                k_node.0, r_node.0,
+            ).unwrap();
+        }
+
+        writeln!(dot, "}}").unwrap();
+        dot
+    }
+
+    /// Generate all β-rule figures for the writeup.
+    ///
+    /// Rule:  app(λx. M[x], V)  ←  K  →  M[V]
+    ///
+    /// Exactly the L, K, R from
+    /// `test_example_beta_rule_instance_v_to_lambda_x_tx`.
+    #[test]
+    fn beta_rule_writeup() {
+        let cfg = DotConfig::with_node_ids();
+
+        let m   = Label::Meta("M".to_string(), 1);
+        let v   = Label::Meta("V".to_string(), 0);
+        let app = Label::Symbol("app".to_string());
+        let lam = Label::Symbol("λ".to_string());
+
+        // ── L = app(λx. M[x], V) ──────────────────────
+        let mut l = BHyp::new();
+        let l_x       = l.add_node();
+        let l_m_out   = l.add_node();
+        let l_lam_out = l.add_node();
+        let l_v_out   = l.add_node();
+        let l_app_out = l.add_node();
+
+        // M[x]
+        l.add_edge(
+            vec![SourceWithBinding { source: l_x, bound: vec![] }],
+            vec![l_m_out],
+            Some(m.clone()),
+        ).unwrap();
+        // λx. M[x]
+        l.add_edge(
+            vec![SourceWithBinding {
+                source: l_m_out,
+                bound: vec![l_x],
+            }],
+            vec![l_lam_out],
+            Some(lam.clone()),
+        ).unwrap();
+        // V
+        l.add_edge(vec![], vec![l_v_out], Some(v.clone())).unwrap();
+        // app(λx. M[x], V)
+        l.add_edge(
+            vec![
+                SourceWithBinding { source: l_lam_out, bound: vec![] },
+                SourceWithBinding { source: l_v_out,   bound: vec![] },
+            ],
+            vec![l_app_out],
+            Some(app.clone()),
+        ).unwrap();
+
+        // ── R = M[V] ──────────────────────────────────
+        let mut r = BHyp::new();
+        let r_v_out = r.add_node();
+        let r_m_out = r.add_node();
+
+        // V
+        r.add_edge(vec![], vec![r_v_out], Some(v.clone())).unwrap();
+        // M[V]
+        r.add_edge(
+            vec![SourceWithBinding { source: r_v_out, bound: vec![] }],
+            vec![r_m_out],
+            Some(m.clone()),
+        ).unwrap();
+
+        // ── K = single node (result port) ──────────────
+        let mut k = BHyp::new();
+        let k_out = k.add_node();
+
+        let to_l = BHypMorphism::new(
+            k.clone(),
+            l.clone(),
+            HashMap::from([(k_out, l_app_out)]),
+            HashMap::new(),
+        ).unwrap();
+        let to_r = BHypMorphism::new(
+            k.clone(),
+            r.clone(),
+            HashMap::from([(k_out, r_m_out)]),
+            HashMap::new(),
+        ).unwrap();
+
+        let rule_span = Span::new(to_l, to_r).unwrap();
+
+        // Sanity: validates monic, matching metavariables
+        let _rule = RewriteRule::new(rule_span.clone()).unwrap();
+
+        // ── Emit ───────────────────────────────────────
+        emit("L", &bhyp_to_dot_with_name(&l, "L", &cfg));
+        emit("K", &bhyp_to_dot_with_name(&k, "K", &cfg));
+        emit("R", &bhyp_to_dot_with_name(&r, "R", &cfg));
+
+        emit("K_to_L", &morphism_to_dot_with_labels(
+            &rule_span.to_l, "K", "L", "K → L", &cfg,
+        ));
+        emit("K_to_R", &morphism_to_dot_with_labels(
+            &rule_span.to_r, "K", "R", "K → R", &cfg,
+        ));
+
+        emit("rule_span", &span_to_dot(&rule_span, &cfg));
+
+        println!("β-rule figures written to {}/", DIR);
+    }
+}
+
+
+#[cfg(test)]
+mod writeup_beta_example {
+    use super::*;
+
+    use crate::visualisation::{
+        bhyp_to_dot_with_name,
+        morphism_to_dot_with_labels,
+        pushout_complement_to_dot,
+        pushout_to_dot,
+        DotConfig,
+    };
+
+    use std::fs;
+    use std::path::Path;
+    use std::process::Command;
+
+    const DIR: &str = "beta_subst_ex";
+
+    fn emit(name: &str, dot: &str) {
+        let dir = Path::new(DIR);
+        fs::create_dir_all(dir).expect("create output dir");
+        let dot_file = dir.join(format!("{}.dot", name));
+        fs::write(&dot_file, dot).expect("write .dot");
+        for fmt in ["-Tpng", "-Tpdf"] {
+            let ext = &fmt[2..];
+            let out = dir.join(format!("{}.{}", name, ext));
+            let _ = Command::new("dot")
+                .args([fmt, dot_file.to_str().unwrap(), "-o", out.to_str().unwrap()])
+                .output();
+        }
+    }
+
+    /// β-reduction example for the PLER 2027 writeup.
+    ///
+    /// Term:   g( (λx. f(x)) a )   →β   g( f(a) )
+    ///
+    /// Rule span:  L = app(λx.f(x), a)  ← K →  R = f(a)
+    /// Host graph: G = g(app(λx.f(x), a))
+    /// Result:     H = g(f(a))
+    ///
+    /// Output (in beta_subst_ex/):
+    ///   L, K, R, G, H, D        — individual graphs
+    ///   K_to_L, K_to_R, match   — morphism diagrams
+    ///   dpo_sq1, dpo_sq2        — DPO squares
+    #[test]
+    fn beta_reduction_writeup() {
+        let cfg = DotConfig::with_node_ids();
+
+        let app_l = Label::Symbol("app".into());
+        let lam_l = Label::Symbol("λ".into());
+        let f_l   = Label::Symbol("f".into());
+        let a_l   = Label::Symbol("a".into());
+        let g_l   = Label::Symbol("g".into());
+
+        // ═══════════════════════════════════════════════
+        //  L = app(λx. f(x), a)
+        // ═══════════════════════════════════════════════
+        let mut l = BHyp::new();
+        let l_x   = l.add_node(); // bound variable x
+        let l_fx  = l.add_node(); // output of f
+        let l_lam = l.add_node(); // output of λ
+        let l_a   = l.add_node(); // output of constant a
+        let l_out = l.add_node(); // output of app (redex result)
+
+        l.add_edge(
+            vec![SourceWithBinding { source: l_x, bound: vec![] }],
+            vec![l_fx],
+            Some(f_l.clone()),
+        ).unwrap();
+        l.add_edge(
+            vec![SourceWithBinding { source: l_fx, bound: vec![l_x] }],
+            vec![l_lam],
+            Some(lam_l.clone()),
+        ).unwrap();
+        l.add_edge(vec![], vec![l_a], Some(a_l.clone())).unwrap();
+        l.add_edge(
+            vec![
+                SourceWithBinding { source: l_lam, bound: vec![] },
+                SourceWithBinding { source: l_a,   bound: vec![] },
+            ],
+            vec![l_out],
+            Some(app_l.clone()),
+        ).unwrap();
+
+        // ═══════════════════════════════════════════════
+        //  R = f(a)
+        // ═══════════════════════════════════════════════
+        let mut r = BHyp::new();
+        let r_a   = r.add_node();
+        let r_out = r.add_node();
+
+        r.add_edge(vec![], vec![r_a], Some(a_l.clone())).unwrap();
+        r.add_edge(
+            vec![SourceWithBinding { source: r_a, bound: vec![] }],
+            vec![r_out],
+            Some(f_l.clone()),
+        ).unwrap();
+
+        // ═══════════════════════════════════════════════
+        //  K = single node (the result port)
+        // ═══════════════════════════════════════════════
+        let mut k = BHyp::new();
+        let k_n = k.add_node();
+
+        let to_l = BHypMorphism::new(
+            k.clone(), l.clone(),
+            HashMap::from([(k_n, l_out)]),
+            HashMap::new(),
+        ).unwrap();
+        let to_r = BHypMorphism::new(
+            k.clone(), r.clone(),
+            HashMap::from([(k_n, r_out)]),
+            HashMap::new(),
+        ).unwrap();
+        let rule = Span::new(to_l, to_r).unwrap();
+
+        // ═══════════════════════════════════════════════
+        //  G = g( app(λx. f(x), a) )
+        // ═══════════════════════════════════════════════
+        let mut host = BHyp::new();
+        let g_x   = host.add_node();
+        let g_fx  = host.add_node();
+        let g_lam = host.add_node();
+        let g_a   = host.add_node();
+        let g_app = host.add_node();
+        let g_out = host.add_node();
+
+        host.add_edge(
+            vec![SourceWithBinding { source: g_x, bound: vec![] }],
+            vec![g_fx],
+            Some(f_l.clone()),
+        ).unwrap();
+        host.add_edge(
+            vec![SourceWithBinding { source: g_fx, bound: vec![g_x] }],
+            vec![g_lam],
+            Some(lam_l.clone()),
+        ).unwrap();
+        host.add_edge(vec![], vec![g_a], Some(a_l.clone())).unwrap();
+        host.add_edge(
+            vec![
+                SourceWithBinding { source: g_lam, bound: vec![] },
+                SourceWithBinding { source: g_a,   bound: vec![] },
+            ],
+            vec![g_app],
+            Some(app_l.clone()),
+        ).unwrap();
+        host.add_edge(
+            vec![SourceWithBinding { source: g_app, bound: vec![] }],
+            vec![g_out],
+            Some(g_l.clone()),
+        ).unwrap();
+
+        // ═══════════════════════════════════════════════
+        //  Match and rewrite
+        // ═══════════════════════════════════════════════
+        let matches = find_all_occurrences(&l, &host);
+        assert_eq!(matches.len(), 1, "exactly one β-redex in G");
+        let m = &matches[0];
+
+        let (complement, pushout) = dpo(&rule, m).unwrap();
+        let h = pushout.apex();
+
+        // ═══════════════════════════════════════════════
+        //  Verify: H ≅ g(f(a))
+        // ═══════════════════════════════════════════════
+        let mut expected = BHyp::new();
+        let e_a = expected.add_node();
+        let e_f = expected.add_node();
+        let e_g = expected.add_node();
+        expected
+            .add_edge(vec![], vec![e_a], Some(a_l.clone()))
+            .unwrap();
+        expected
+            .add_edge(
+                vec![SourceWithBinding { source: e_a, bound: vec![] }],
+                vec![e_f],
+                Some(f_l.clone()),
+            )
+            .unwrap();
+        expected
+            .add_edge(
+                vec![SourceWithBinding { source: e_f, bound: vec![] }],
+                vec![e_g],
+                Some(g_l.clone()),
+            )
+            .unwrap();
+        assert!(are_isomorphic(h, &expected), "H should be g(f(a))");
+
+        // ═══════════════════════════════════════════════
+        //  Emit all figures
+        // ═══════════════════════════════════════════════
+
+        // --- Individual graphs ---
+        emit("L", &bhyp_to_dot_with_name(&l, "L", &cfg));
+        emit("K", &bhyp_to_dot_with_name(&k, "K", &cfg));
+        emit("R", &bhyp_to_dot_with_name(&r, "R", &cfg));
+        emit("G", &bhyp_to_dot_with_name(&host, "G", &cfg));
+        emit("H", &bhyp_to_dot_with_name(h, "H", &cfg));
+        emit("D", &bhyp_to_dot_with_name(complement.context(), "D", &cfg));
+
+        // --- Morphism diagrams ---
+        emit("K_to_L", &morphism_to_dot_with_labels(
+            &rule.to_l, "K", "L", "K→L", &cfg,
+        ));
+        emit("K_to_R", &morphism_to_dot_with_labels(
+            &rule.to_r, "K", "R", "K→R", &cfg,
+        ));
+        emit("match", &morphism_to_dot_with_labels(
+            m, "L", "G", "m", &cfg,
+        ));
+
+        // --- DPO squares ---
+        emit("dpo_sq1", &pushout_complement_to_dot(
+            &rule.to_l, m, &complement, &cfg,
+        ));
+        emit("dpo_sq2", &pushout_to_dot(
+            &complement.to_context, &rule.to_r, &pushout, &cfg,
+        ));
+
+        println!("β-reduction figures written to {}/", DIR);
     }
 }

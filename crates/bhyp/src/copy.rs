@@ -396,12 +396,6 @@ pub fn compute_n_copies(
         // -----------------------------------------------------------------
         // Build updated inclusions.
         //
-        // Old inclusions:
-        //
-        //     incl_i : T -> result
-        //
-        // become:
-        //
         //     T --incl_i--> result --next.from_l--> pushout
         //
         // New inclusion is:
@@ -457,7 +451,7 @@ pub fn compute_n_copies(
 
         // Add inclusion of the newly glued copy.
         //
-        // This is exactly the pushout injection:
+        // This is the pushout injection:
         //
         //     T -> next.pushout
         //
@@ -684,6 +678,7 @@ pub fn copy_subhypergraph(
     let mut context_node_slots = HashMap::new();
     // Slot order follows sorted edge IDs, so equivalent runs route edges
     // consistently to copy 0, copy 1, and so on.
+    // It is a choice but it doesn't matter
     for (slot, &g_edge) in outgoing_context_edges.iter().enumerate() {
         context_node_slots.insert((g_edge, g_node), slot);
     }
@@ -892,13 +887,6 @@ mod copying_tests {
             None
         ).unwrap();
 
-        // T is just n1 -> e1 -> shared_node
-        // let mut t_int = BHyp_with_interface::from_bhyp(g.clone());
-        // t_int.remove_edge(e2).unwrap();
-        // t_int.remove_node(n3).unwrap();
-        
-        // let t = t_int.bhyp().clone();
-
         let mut t = BHyp::new();
         let tn1 = t.add_node();
         let tshared_node = t.add_node();
@@ -1094,16 +1082,7 @@ fn copy_simple_subhyp() {
     )
     .unwrap();
 
-    // IMPORTANT:
-    //
-    // Span convention is:
-    //
-    //     left <- middle -> right
-    //
-    // Here:
-    //
-    //     G <- K -> T
-    //
+
     let shared_node = Span::new(k_to_g, k_to_t).unwrap();
 
     // Sanity check: the selected G node has out-degree 3.
@@ -1244,11 +1223,7 @@ fn copy_simple_subhyp() {
         let shared_node = Span::new(r, l).unwrap();
 
         // Perform the copy
-    //    let result = copy_subhypergraph(&g, &t, shared_node).expect("Copy operation failed");
-
-        
-        // n1 is the source (in_degree = 0, out_degree = 1).
-        // It is NOT in the output interface of T.
+   
         let result = copy_subhypergraph(&g, &t, shared_node);
         
         assert!(
@@ -1438,382 +1413,3 @@ mod glueing_tests {
 // /// G =_{bHyp} H if one can be turned into the other by a finite sequence
 // /// of copying and glueing operations.
 // ///
-// /// This is a simplified check that tests for isomorphism after normalizing
-// /// shared structures.
-// pub fn equal_modulo_copy_glue(g: &BHyp, h: &BHyp) -> bool {
-//     // For a full implementation, we would need to:
-//     // 1. Enumerate all possible copying/glueing sequences
-//     // 2. Check if any sequence transforms G into H
-    
-//     // Simplified: check if they have the same "semantic content"
-//     // by comparing after fully expanding all shared subgraphs
-    
-//     use crate::categorical::are_isomorphic;
-    
-//     // First, quick check: if isomorphic, they're equal
-//     if are_isomorphic(g, h) {
-//         return true;
-//     }
-    
-//     // Check if node/edge counts differ only by sharing factors
-//     // This is a heuristic - full implementation would be more complex
-    
-//     // If both are discrete (no edges), just compare node counts
-//     if g.is_discrete() && h.is_discrete() {
-//         return g.nodes().len() == h.nodes().len();
-//     }
-    
-//     // For non-trivial cases, we'd need more sophisticated analysis
-//     // This is left as a TODO for full implementation
-//     false
-// }
-
-// // ============================================================================
-// // Helper: Find all inclusions of H in G
-// // ============================================================================
-
-// /// Find all monomorphic inclusions of H into G
-// pub fn find_all_inclusions(h: &BHyp, g: &BHyp) -> Vec<BHypMorphism> {
-//     let mut inclusions = Vec::new();
-    
-//     // If H is empty, there's exactly one inclusion (empty morphism)
-//     if h.is_empty() {
-//         if let Ok(inc) = BHypMorphism::new(
-//             h.clone(),
-//             g.clone(),
-//             HashMap::new(),
-//             HashMap::new(),
-//         ) {
-//             inclusions.push(inc);
-//         }
-//         return inclusions;
-//     }
-    
-//     // For non-empty H, try all possible node mappings
-//     let h_nodes: Vec<NodeId> = h.nodes().iter().copied().collect();
-//     let g_nodes: Vec<NodeId> = g.nodes().iter().copied().collect();
-    
-//     if h_nodes.len() > g_nodes.len() {
-//         return inclusions;
-//     }
-    
-//     // Generate all injective mappings from H nodes to G nodes
-//     fn generate_mappings(
-//         h_nodes: &[NodeId],
-//         g_nodes: &[NodeId],
-//         current_map: &mut HashMap<NodeId, NodeId>,
-//         used: &mut HashSet<NodeId>,
-//         idx: usize,
-//         results: &mut Vec<HashMap<NodeId, NodeId>>,
-//     ) {
-//         if idx == h_nodes.len() {
-//             results.push(current_map.clone());
-//             return;
-//         }
-        
-//         let h_n = h_nodes[idx];
-//         for &g_n in g_nodes {
-//             if !used.contains(&g_n) {
-//                 current_map.insert(h_n, g_n);
-//                 used.insert(g_n);
-//                 generate_mappings(h_nodes, g_nodes, current_map, used, idx + 1, results);
-//                 current_map.remove(&h_n);
-//                 used.remove(&g_n);
-//             }
-//         }
-//     }
-    
-//     let mut node_mappings = Vec::new();
-//     let mut current_map = HashMap::new();
-//     let mut used = HashSet::new();
-//     generate_mappings(&h_nodes, &g_nodes, &mut current_map, &mut used, 0, &mut node_mappings);
-    
-//     // For each node mapping, try to find a compatible edge mapping
-//     for node_map in node_mappings {
-//         let mut edge_map = HashMap::new();
-//         let mut valid = true;
-        
-//         for &h_e in h.edges() {
-//             let h_swbs = h.get_sources_with_binding(h_e).unwrap();
-//             let h_targets = h.get_targets(h_e).unwrap();
-//             let h_label = h.get_label(h_e);
-            
-//             // Find matching edge in G
-//             let mut found = false;
-//             for &g_e in g.edges() {
-//                 if edge_map.values().any(|&e| e == g_e) {
-//                     continue;
-//                 }
-                
-//                 let g_swbs = g.get_sources_with_binding(g_e).unwrap();
-//                 let g_targets = g.get_targets(g_e).unwrap();
-//                 let g_label = g.get_label(g_e);
-                
-//                 // Check compatibility
-//                 if h_swbs.len() != g_swbs.len() || h_targets.len() != g_targets.len() {
-//                     continue;
-//                 }
-//                 if h_label != g_label {
-//                     continue;
-//                 }
-                
-//                 let mut matches = true;
-                
-//                 // Check sources and bindings
-//                 for (h_swb, g_swb) in h_swbs.iter().zip(g_swbs.iter()) {
-//                     if node_map.get(&h_swb.source) != Some(&g_swb.source) {
-//                         matches = false;
-//                         break;
-//                     }
-//                     if h_swb.bound.len() != g_swb.bound.len() {
-//                         matches = false;
-//                         break;
-//                     }
-//                     for (h_b, g_b) in h_swb.bound.iter().zip(g_swb.bound.iter()) {
-//                         if node_map.get(h_b) != Some(g_b) {
-//                             matches = false;
-//                             break;
-//                         }
-//                     }
-//                 }
-                
-//                 // Check targets
-//                 if matches {
-//                     for (h_t, g_t) in h_targets.iter().zip(g_targets.iter()) {
-//                         if node_map.get(h_t) != Some(g_t) {
-//                             matches = false;
-//                             break;
-//                         }
-//                     }
-//                 }
-                
-//                 if matches {
-//                     edge_map.insert(h_e, g_e);
-//                     found = true;
-//                     break;
-//                 }
-//             }
-            
-//             if !found {
-//                 valid = false;
-//                 break;
-//             }
-//         }
-        
-//         if valid && edge_map.len() == h.edges().len() {
-//             if let Ok(inc) = BHypMorphism::new(
-//                 h.clone(),
-//                 g.clone(),
-//                 node_map,
-//                 edge_map,
-//             ) {
-//                 inclusions.push(inc);
-//             }
-//         }
-//     }
-    
-//     inclusions
-// }
-
-// // ============================================================================
-// // Tests
-// // ============================================================================
-
-// #[cfg(test)]
-// mod tests {
-//     use super::*;
-
-//     #[test]
-//     fn test_subhypergraph_from_edges() {
-//         let mut g = BHyp::new();
-//         let n1 = g.add_node();
-//         let n2 = g.add_node();
-//         let n3 = g.add_node();
-        
-//         let e1 = g.add_edge(
-//             vec![SourceWithBinding { source: n1, bound: vec![] }],
-//             vec![n2],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-        
-//         let e2 = g.add_edge(
-//             vec![SourceWithBinding { source: n2, bound: vec![] }],
-//             vec![n3],
-//             Some(Label::Symbol("g".to_string())),
-//         ).unwrap();
-        
-//         // Create subhypergraph from just e1
-//         let edges: HashSet<EdgeId> = [e1].into_iter().collect();
-//         let sub = Subhypergraph::from_edges(&g, &edges).unwrap();
-        
-//         assert_eq!(sub.subgraph.nodes().len(), 2);
-//         assert_eq!(sub.subgraph.edges().len(), 1);
-//         assert_eq!(sub.output_nodes.len(), 1); // n2 maps to output
-//         assert_eq!(sub.input_nodes.len(), 1);  // n1 maps to input
-//     }
-
-//     #[test]
-//     fn test_create_n_copies_shared() {
-//         let mut t = BHyp::new();
-//         let t1 = t.add_node(); // input/shared
-//         let t2 = t.add_node(); // output
-//         t.add_edge(
-//             vec![SourceWithBinding { source: t1, bound: vec![] }],
-//             vec![t2],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-        
-//         let sub = Subhypergraph {
-//             subgraph: t.clone(),
-//             inclusion: BHypMorphism::new(
-//                 t.clone(), t.clone(),
-//                 [(t1, t1), (t2, t2)].into_iter().collect(),
-//                 [(EdgeId(0), EdgeId(0))].into_iter().collect(),
-//             ).unwrap(),
-//             output_nodes: [t2].into_iter().collect(),
-//             input_nodes: [t1].into_iter().collect(),
-//         };
-        
-//         let (copies, morphisms) = create_n_copies_shared(&sub, 3).unwrap();
-        
-//         // Should have 3 edges (one per copy) but fewer than 6 nodes due to sharing
-//         assert_eq!(copies.edges().len(), 3);
-//         assert_eq!(morphisms.len(), 3);
-//         // Input node is shared, output nodes are distinct
-//         // So: 1 shared input + 3 distinct outputs = 4 nodes
-//         assert_eq!(copies.nodes().len(), 4);
-//     }
-
-//     #[test]
-//     fn test_find_all_inclusions_empty() {
-//         let h = BHyp::new();
-//         let mut g = BHyp::new();
-//         g.add_node();
-        
-//         let inclusions = find_all_inclusions(&h, &g);
-//         assert_eq!(inclusions.len(), 1);
-//     }
-
-//     #[test]
-//     fn test_find_all_inclusions_single_node() {
-//         let mut h = BHyp::new();
-//         h.add_node();
-        
-//         let mut g = BHyp::new();
-//         g.add_node();
-//         g.add_node();
-//         g.add_node();
-        
-//         let inclusions = find_all_inclusions(&h, &g);
-//         // Should find 3 inclusions (one for each G node)
-//         assert_eq!(inclusions.len(), 3);
-//     }
-
-//     #[test]
-//     fn test_find_all_inclusions_with_edge() {
-//         let mut h = BHyp::new();
-//         let h1 = h.add_node();
-//         let h2 = h.add_node();
-//         h.add_edge(
-//             vec![SourceWithBinding { source: h1, bound: vec![] }],
-//             vec![h2],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-        
-//         let mut g = BHyp::new();
-//         let g1 = g.add_node();
-//         let g2 = g.add_node();
-//         let g3 = g.add_node();
-//         // Two f-labeled edges
-//         g.add_edge(
-//             vec![SourceWithBinding { source: g1, bound: vec![] }],
-//             vec![g2],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-//         g.add_edge(
-//             vec![SourceWithBinding { source: g2, bound: vec![] }],
-//             vec![g3],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-        
-//         let inclusions = find_all_inclusions(&h, &g);
-//         // Should find 2 inclusions
-//         assert_eq!(inclusions.len(), 2);
-//     }
-
-//     #[test]
-//     fn test_glue_subhypergraph_two_copies() {
-//         // Create G with two separate copies of H
-//         let mut g = BHyp::new();
-//         let g1 = g.add_node();
-//         let g2 = g.add_node();
-//         let g3 = g.add_node();
-//         let g4 = g.add_node();
-        
-//         let ge1 = g.add_edge(
-//             vec![SourceWithBinding { source: g1, bound: vec![] }],
-//             vec![g2],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-//         let ge2 = g.add_edge(
-//             vec![SourceWithBinding { source: g3, bound: vec![] }],
-//             vec![g4],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-        
-//         // H is a single f-edge
-//         let mut h = BHyp::new();
-//         let h1 = h.add_node();
-//         let h2 = h.add_node();
-//         let he = h.add_edge(
-//             vec![SourceWithBinding { source: h1, bound: vec![] }],
-//             vec![h2],
-//             Some(Label::Symbol("f".to_string())),
-//         ).unwrap();
-        
-//         // Two inclusions
-//         let inc1 = BHypMorphism::new(
-//             h.clone(), g.clone(),
-//             [(h1, g1), (h2, g2)].into_iter().collect(),
-//             [(he, ge1)].into_iter().collect(),
-//         ).unwrap();
-        
-//         let inc2 = BHypMorphism::new(
-//             h.clone(), g.clone(),
-//             [(h1, g3), (h2, g4)].into_iter().collect(),
-//             [(he, ge2)].into_iter().collect(),
-//         ).unwrap();
-        
-//         let result = glue_subhypergraph(&g, &h, &[inc1, inc2]).unwrap();
-        
-//         // After glueing, should have 2 nodes and 1 edge
-//         assert_eq!(result.result.nodes().len(), 2);
-//         assert_eq!(result.result.edges().len(), 1);
-//     }
-
-//     #[test]
-//     fn test_glue_requires_two_inclusions() {
-//         let h = BHyp::new();
-//         let g = BHyp::new();
-        
-//         let result = glue_subhypergraph(&g, &h, &[]);
-//         assert!(matches!(result, Err(CopyGlueError::InsufficientInclusions)));
-//     }
-
-//     #[test]
-//     fn test_equal_modulo_isomorphic() {
-//         let mut g = BHyp::new();
-//         g.add_node();
-        
-//         let mut h = BHyp::new();
-//         h.add_node();
-        
-//         assert!(equal_modulo_copy_glue(&g, &h));
-//     }
-
-//      #[test]
-//     fn test_copy_glue_id() {
-//         let mut g = BHyp::new();
-//         // To Do
-//     }
-// }

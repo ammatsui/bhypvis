@@ -1,4 +1,4 @@
-// DOT language visualization for Hypergraphs with Binding
+// DOT language visualisation for Hypergraphs with Binding
 // 
 // This module provides functions to generate GraphViz DOT format output
 // for visualizing BHyp and BHyp_with_interface structures, as well as
@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use crate::bhyp::{BHyp, BHyp_with_interface, Label, NodeId};
 use crate::categorical::{BHypMorphism, PushoutResult, PullbackResult, PushoutComplementResult};
 
-/// Configuration options for DOT visualization
+/// Configuration options for DOT visualisation
 #[derive(Debug, Clone)]
 pub struct DotConfig {
     /// Whether to show edge labels
@@ -60,7 +60,7 @@ impl Default for DotConfig {
 }
 
 impl DotConfig {
-    /// Create a config for unlabelled visualization
+    /// Create a config for unlabelled visualisation
     pub fn unlabelled() -> Self {
         DotConfig {
             show_labels: false,
@@ -94,7 +94,7 @@ pub fn format_label(label: &Label) -> String {
 }
 
 // ============================================================================
-// Basic BHyp Visualization
+// Basic BHyp visualisation
 // ============================================================================
 
 /// Generate DOT representation for a BHyp
@@ -434,7 +434,7 @@ pub fn discrete_bhyp_to_dot(bhyp: &BHyp, name: &str, config: &DotConfig) -> Stri
 }
 
 // ============================================================================
-// Categorical Visualization: Core Building Blocks
+// Categorical Visualisation: Core Building Blocks
 // ============================================================================
 
 /// Helper: Generate DOT for a BHyp as a subgraph/cluster with prefixed IDs
@@ -589,7 +589,7 @@ fn morphism_mappings_to_dot(
 }
 
 // ============================================================================
-// Morphism Visualization
+// Morphism Visualisation
 // ============================================================================
 
 /// Generate DOT representation for a morphism between two BHyp objects
@@ -669,17 +669,9 @@ pub fn morphism_to_dot_with_labels(
 }
 
 // ============================================================================
-// Pushout Visualization
+// Pushout visualisation
 // ============================================================================
 
-/// Configuration for a single object in a categorical square diagram
-struct SquareObjectConfig<'a> {
-    bhyp: &'a BHyp,
-    cluster_name: &'a str,
-    label: &'a str,
-    fill_color: &'a str,
-    id_prefix: &'a str,
-}
 
 /// Generate the header for a categorical square diagram
 fn categorical_square_header(title: &str, config: &DotConfig) -> String {
@@ -793,7 +785,7 @@ pub fn pushout_to_dot(
 }
 
 // ============================================================================
-// Pullback Visualization
+// Pullback visualisation
 // ============================================================================
 
 /// Generate DOT representation for a pullback square using the new categorical result types
@@ -889,7 +881,7 @@ pub fn pullback_to_dot(
 }
 
 // ============================================================================
-// Pushout Complement Visualization
+// Pushout Complement visualisation
 // ============================================================================
 
 /// Generate DOT representation for a pushout complement square

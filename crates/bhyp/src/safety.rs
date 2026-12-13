@@ -378,7 +378,7 @@ fn check_no_leaking_to_output_interface(g: &BHyp_with_interface, violations: &mu
                 let binding_source = swb.source;
                 let body_outputs = compute_body_outputs(g.bhyp(), edge_id, source_idx);
                 
-                // The ONLY valid body output is the binding source itself
+                // The only valid body output is the binding source itself
                 for &output in &body_outputs {
                     if output != binding_source {
                         violations.push(SafetyViolation::LeakingInOutput {
@@ -432,10 +432,6 @@ pub fn check_metaedge_safety(g: &BHyp, metaedge_id: EdgeId) -> SafetyResult {
         Err(relevant)
     }
 }
-
-/// body vis
-/// 
-/// 
 
 
 /// Construct the body of a binding site as a new BHyp
@@ -892,25 +888,9 @@ mod tests {
             vec![r2],
             Some(Label::Symbol("λ".to_string())),
         ).unwrap();
-        
-        // overlap = {shared}
-        // Neither binding source (shared) is in the other's body in the right way
-        // body(λx) \ {x} = {shared}, but λx's binding source (shared) is IN body(λy)? 
-        // Wait, body(λy) = {y, shared}, and λx's binding source is shared...
-        // So this might actually pass the nesting check incorrectly!
-        
-        // Let me reconsider: 
-        // - For λx to be nested in λy: binding_source(λx)=shared must be in body(λy)={y,shared} ✓
-        //   and overlap={shared} must equal body(λx)\{x}={shared} ✓
-        // - For λy to be nested in λx: binding_source(λy)=shared must be in body(λx)={x,shared} ✓
-        //   and overlap={shared} must equal body(λy)\{y}={shared} ✓
-        // 
-        // Both pass! But this is actually a symmetric/crossing situation that SHOULD be unsafe.
-        // The issue is that both binding sources are the SAME node (shared).
-        
+            
         let result = check_safety(&g);
-        // Actually, with identical binding sources this might be a degenerate case
-        // Let me check what happens...
+
         println!("Crossing binders result: {:?}", result);
     }
     
@@ -967,14 +947,6 @@ mod tests {
             vec![r2],
             Some(Label::Symbol("λ".to_string())),
         ).unwrap();
-        
-        // body(λx) = {x, shared, src1}
-        // body(λy) = {y, shared, src2}
-        // overlap = {shared}
-        // 
-        // For λx nested in λy: src1 must be in body(λy)={y,shared,src2}? NO
-        // For λy nested in λx: src2 must be in body(λx)={x,shared,src1}? NO
-        // Neither is nested -> UNSAFE
         
         let result = check_safety(&g);
         assert!(result.is_err());

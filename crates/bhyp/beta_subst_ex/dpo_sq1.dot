@@ -1,0 +1,128 @@
+digraph CategoricalSquare {
+  fontname="Helvetica"
+  fontsize=12
+  compound=true;
+  newrank=true;
+  splines=ortho;
+  label="Pushout Complement Construction";
+  labelloc=t;
+
+  // Top row: K -> L
+  subgraph top_row {
+    rank=same;
+  subgraph cluster_K {
+    label="K (interface)";
+    style=filled;
+    fillcolor="lightgreen";
+    fontname="Helvetica";
+    fontsize=12;
+
+    k_n0 [label="0", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    k_anchor [shape=point, width=0, height=0, style=invis];
+  }
+  subgraph cluster_L {
+    label="L (pattern)";
+    style=filled;
+    fillcolor="lightblue";
+    fontname="Helvetica";
+    fontsize=12;
+
+    l_n1 [label="1", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_n0 [label="0", shape=circle, style=filled, fillcolor=white, color="blue", width=0.2, height=0.2, fixedsize=true];
+    l_n2 [label="2", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_n3 [label="3", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_n4 [label="4", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_e0 [label="f", shape=box, style=rounded, color="black"];
+    l_e2 [label="a", shape=box, style=rounded, color="black"];
+    l_e1 [label="λ", shape=box, style=rounded, color="black"];
+    l_e3 [label="app", shape=box, style=rounded, color="black"];
+    l_n0 -> l_e0 [label=""];
+    l_e0 -> l_n1 [label=""];
+    l_e2 -> l_n3 [label=""];
+    l_n1 -> l_e1 [label=""];
+    l_n0 -> l_e1 [style=dashed, color="blue", constraint=false, label="b0,0"];
+    l_e1 -> l_n2 [label=""];
+    l_n2 -> l_e3 [label="0"];
+    l_n3 -> l_e3 [label="1"];
+    l_e3 -> l_n4 [label=""];
+    l_anchor [shape=point, width=0, height=0, style=invis];
+  }
+  }
+
+  // Bottom row: C -> G
+  subgraph bottom_row {
+    rank=same;
+  subgraph cluster_C {
+    label="C (complement)";
+    style=filled;
+    fillcolor="lightyellow";
+    fontname="Helvetica";
+    fontsize=12;
+
+    c_n0 [label="0", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    c_n1 [label="1", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    c_e0 [label="g", shape=box, style=rounded, color="black"];
+    c_n0 -> c_e0 [label=""];
+    c_e0 -> c_n1 [label=""];
+    c_anchor [shape=point, width=0, height=0, style=invis];
+  }
+  subgraph cluster_G {
+    label="G (host)";
+    style=filled;
+    fillcolor="lightcoral";
+    fontname="Helvetica";
+    fontsize=12;
+
+    g_n3 [label="3", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    g_n4 [label="4", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    g_n5 [label="5", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    g_n1 [label="1", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    g_n2 [label="2", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    g_n0 [label="0", shape=circle, style=filled, fillcolor=white, color="blue", width=0.2, height=0.2, fixedsize=true];
+    g_e4 [label="g", shape=box, style=rounded, color="black"];
+    g_e1 [label="λ", shape=box, style=rounded, color="black"];
+    g_e0 [label="f", shape=box, style=rounded, color="black"];
+    g_e2 [label="a", shape=box, style=rounded, color="black"];
+    g_e3 [label="app", shape=box, style=rounded, color="black"];
+    g_n4 -> g_e4 [label=""];
+    g_e4 -> g_n5 [label=""];
+    g_n1 -> g_e1 [label=""];
+    g_n0 -> g_e1 [style=dashed, color="blue", constraint=false, label="b0,0"];
+    g_e1 -> g_n2 [label=""];
+    g_n0 -> g_e0 [label=""];
+    g_e0 -> g_n1 [label=""];
+    g_e2 -> g_n3 [label=""];
+    g_n2 -> g_e3 [label="0"];
+    g_n3 -> g_e3 [label="1"];
+    g_e3 -> g_n4 [label=""];
+    g_anchor [shape=point, width=0, height=0, style=invis];
+  }
+  }
+
+  // Pushout complement square
+  k_anchor -> l_anchor [ltail=cluster_K, lhead=cluster_L, label="l", style=bold, penwidth=2];
+  k_anchor -> c_anchor [ltail=cluster_K, lhead=cluster_C, label="k", style=bold, penwidth=2];
+  l_anchor -> g_anchor [ltail=cluster_L, lhead=cluster_G, label="m", style=bold, penwidth=2];
+  c_anchor -> g_anchor [ltail=cluster_C, lhead=cluster_G, label="c", style=bold, penwidth=2];
+
+  // Detailed mappings (l: K -> L)
+  k_n0 -> l_n4 [style=dotted, color=blue, constraint=false];
+  // Detailed mappings (k: K -> C)
+  k_n0 -> c_n0 [style=dotted, color=green, constraint=false];
+  // Detailed mappings (m: L -> G)
+  l_n1 -> g_n1 [style=dotted, color=orange, constraint=false];
+  l_n0 -> g_n0 [style=dotted, color=orange, constraint=false];
+  l_n3 -> g_n3 [style=dotted, color=orange, constraint=false];
+  l_n2 -> g_n2 [style=dotted, color=orange, constraint=false];
+  l_n4 -> g_n4 [style=dotted, color=orange, constraint=false];
+  l_e2 -> g_e2 [style=dotted, color=purple, constraint=false];
+  l_e1 -> g_e1 [style=dotted, color=purple, constraint=false];
+  l_e0 -> g_e0 [style=dotted, color=purple, constraint=false];
+  l_e3 -> g_e3 [style=dotted, color=purple, constraint=false];
+  // Detailed mappings (c: C -> G)
+  c_n1 -> g_n5 [style=dotted, color=brown, constraint=false];
+  c_n0 -> g_n4 [style=dotted, color=brown, constraint=false];
+  c_e0 -> g_e4 [style=dotted, color=purple, constraint=false];
+
+  po_symbol [label="PO", shape=none, fontsize=10, fontcolor=gray];
+}

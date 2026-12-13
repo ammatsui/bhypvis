@@ -1,0 +1,71 @@
+digraph RuleSpan {
+  fontname="Helvetica";
+  fontsize=14;
+  compound=true;
+  newrank=true;
+  rankdir=TB;
+
+  subgraph cluster_K {
+    label="K";
+    style=filled;
+    fillcolor="lightgreen";
+    fontname="Helvetica";
+    fontsize=12;
+
+    k_n0 [label="0", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    k_anchor [shape=point, width=0, height=0, style=invis];
+  }
+
+  subgraph cluster_L {
+    label="L = app(λx. M[x], V)";
+    style=filled;
+    fillcolor="lightyellow";
+    fontname="Helvetica";
+    fontsize=12;
+
+    l_n0 [label="0", shape=circle, style=filled, fillcolor=white, color="blue", width=0.2, height=0.2, fixedsize=true];
+    l_n1 [label="1", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_n3 [label="3", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_n4 [label="4", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_n2 [label="2", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    l_e0 [label="M:1", shape=ellipse, style=rounded, color="orange"];
+    l_e3 [label="app", shape=box, style=rounded, color="black"];
+    l_e2 [label="V:0", shape=ellipse, style=rounded, color="orange"];
+    l_e1 [label="λ", shape=box, style=rounded, color="black"];
+    l_n0 -> l_e0 [label=""];
+    l_e0 -> l_n1 [label=""];
+    l_n2 -> l_e3 [label="0"];
+    l_n3 -> l_e3 [label="1"];
+    l_e3 -> l_n4 [label=""];
+    l_e2 -> l_n3 [label=""];
+    l_n1 -> l_e1 [label=""];
+    l_n0 -> l_e1 [style=dashed, color="blue", constraint=false, label="b0,0"];
+    l_e1 -> l_n2 [label=""];
+    l_anchor [shape=point, width=0, height=0, style=invis];
+  }
+
+  subgraph cluster_R {
+    label="R = M[V]";
+    style=filled;
+    fillcolor="lightcyan";
+    fontname="Helvetica";
+    fontsize=12;
+
+    r_n0 [label="0", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    r_n1 [label="1", shape=circle, style=filled, fillcolor=white, color="black", width=0.2, height=0.2, fixedsize=true];
+    r_e0 [label="V:0", shape=ellipse, style=rounded, color="orange"];
+    r_e1 [label="M:1", shape=ellipse, style=rounded, color="orange"];
+    r_e0 -> r_n0 [label=""];
+    r_n0 -> r_e1 [label=""];
+    r_e1 -> r_n1 [label=""];
+    r_anchor [shape=point, width=0, height=0, style=invis];
+  }
+
+  { rank=same; l_anchor; r_anchor; }
+
+  k_anchor -> l_anchor [ltail=cluster_K, lhead=cluster_L, style=bold, penwidth=2, label="  "];
+  k_anchor -> r_anchor [ltail=cluster_K, lhead=cluster_R, style=bold, penwidth=2, label="  "];
+
+  k_n0 -> l_n4 [style=dotted, color=forestgreen, constraint=false, penwidth=1.5];
+  k_n0 -> r_n1 [style=dotted, color=forestgreen, constraint=false, penwidth=1.5];
+}

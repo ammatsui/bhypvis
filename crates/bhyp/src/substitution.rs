@@ -1,10 +1,6 @@
 // Metaedge extraction constructions and substitution for hypergraphs with binding
 // copying and glueing shared subhypergraphs (Definition 3.12, 3.15)
 
-
-//Substitution::interface_map: NodeId in canonical M -> NodeId in replacement interface graph
-// note: thats a problem but for now 
-// do not resolve combined_interface_nodes() entries through input_map() / output_map(); they are already concrete T nodes.
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
@@ -295,7 +291,7 @@ pub fn apply_substitution_span(
     //
     //     I_F = I_T \ image(I_M -> I_T)
     //
-    // Everything here should be represented as concrete T.bhyp() nodes.
+    // Everything here represented as concrete T.bhyp() nodes.
     // ---------------------------------------------------------------------
 
     let mut m_image_in_t: HashSet<NodeId> = HashSet::new();
@@ -309,8 +305,7 @@ pub fn apply_substitution_span(
         m_image_in_t.insert(t_node);
     }
 
-    // Do not use combined_interface_nodes() here. Build concrete T interface
-    // directly from input_map/output_map values.
+    // Build T interface directly from input_map/output_map values.
     let t_interface_nodes: HashSet<NodeId> = subst
         .replacement
         .input_map()
@@ -986,11 +981,7 @@ fn test_apply_substitution_replaces_metaedge() {
 
     let t_int = BHyp_with_interface::from_bhyp(t.clone());
     
-    // CRITICAL FIX: interface_map maps M's nodes to T's nodes
-    // M (from construct_meta_hypergraph with arity 1) has:
-    //   - NodeId(0): source
-    //   - NodeId(1): target
-    // We map these to T's corresponding nodes
+    
     let met = construct_meta_hypergraph(Label::Meta("M".to_string(), 1)).unwrap();
     let met_nodes: Vec<NodeId> = met.nodes().iter().copied().collect();
     
@@ -1370,233 +1361,5 @@ fn test_copy_subst_commute() {
 
     assert!(are_isomorphic(&path1_result.bhyp(), &path2_result));
 }
-// #[test]
-// fn test_copy_subst_commute() {
-//     // create G
-//     let mut g = BHyp::new();
-//     let m1 = g.add_node();
-//     let m2 = g.add_node();
-//     let mo = g.add_node();
-//     let g1 = g.add_node();
-//     let go1 = g.add_node();
-//     let go2 = g.add_node();
-
-//     g.add_edge(
-//         vec![SourceWithBinding { source: m1, bound: vec![] }, 
-//         SourceWithBinding { source: m2, bound: vec![] }],
-//         vec![mo],
-//         Some(Label::Meta("M".to_string(), 2)),
-//     ).unwrap();
-
-//     g.add_edge(
-//         vec![SourceWithBinding { source: mo, bound: vec![] }, 
-//         SourceWithBinding { source: g1, bound: vec![] }],
-//         vec![go2],
-//         Some(Label::Symbol("G2".to_string())),
-//     ).unwrap();
-
-//     g.add_edge(
-//         vec![SourceWithBinding { source: mo, bound: vec![] }],
-//         vec![go1],
-//         Some(Label::Symbol("G1".to_string())),
-//     ).unwrap();
-
-//     // create subhyp M (matching structure in G)
-//     let mut m = BHyp::new();
-//     let m_n1 = m.add_node();
-//     let m_n2 = m.add_node();
-//     let m_out = m.add_node();
-    
-//     m.add_edge(
-//         vec![SourceWithBinding { source: m_n1, bound: vec![] }, 
-//         SourceWithBinding { source: m_n2, bound: vec![] }],
-//         vec![m_out],
-//         Some(Label::Meta("M".to_string(), 2)),
-//     ).unwrap();
-
-//     // create replacement T 
-//     let mut t = BHyp::new();
-//     let t1 = t.add_node();
-//     let t2 = t.add_node();
-//     let t3 = t.add_node();
-//     let t_out = t.add_node();
-    
-//     t.add_edge(
-//         vec![SourceWithBinding {source: t1, bound: vec![]},
-//         SourceWithBinding {source: t2, bound: vec![]},
-//         SourceWithBinding {source: t3, bound: vec![]}], 
-//         vec![t_out], 
-//         Some(Label::Symbol("T".to_string())),
-//     ).unwrap();
-
-//     // Create T with interface
-//     let t_with_interface = BHyp_with_interface::from_bhyp(
-//         t.clone());
-
-//     // Create interface map: M's nodes -> T's nodes; on the interface level
-
-// // Get the interface nodes (not t1, t2, t_out directly!)
-// let t_input_interface_nodes: Vec<NodeId> = t_with_interface.input_interface().nodes().iter().copied().collect();
-// let t_output_interface_nodes: Vec<NodeId> = t_with_interface.output_interface().nodes().iter().copied().collect();
-
-// // Map met nodes to T's INTERFACE nodes
-// let met = construct_meta_hypergraph(Label::Meta("M".to_string(), 2)).unwrap();
-// let met_edge = met.edges().iter().next().unwrap();
-// let met_sources = met.get_sources(*met_edge).unwrap();
-// let met_targets = met.get_targets(*met_edge).unwrap();
-
-// let mut interface_map = HashMap::new();
-// // Need to find which interface nodes correspond to t1, t2, t_out
-// // by looking at input_map and output_map
-// for (&iface_node, &t_node) in t_with_interface.input_map() {
-//     if t_node == t1 {
-//         interface_map.insert(met_sources[0], iface_node);
-//     } else if t_node == t2 {
-//         interface_map.insert(met_sources[1], iface_node);
-//     }
-// }
-// for (&iface_node, &t_node) in t_with_interface.output_map() {
-//     if t_node == t_out {
-//         interface_map.insert(met_targets[0], iface_node);
-//     }
-// }
-
-//     // Create substitution
-//     let subst = Substitution::new(
-//         Label::Meta("M".to_string(), 2), 
-//         t_with_interface.clone()
-//     ).with_interface_map(interface_map);
-
-//     // Create shared span for copy_subhypergraph: G <- K -> M
-//     // Following the pattern from copy_simple_subhyp
-//     let mut k = BHyp::new();
-//     let k_node = k.add_node();
-
-//     // K -> G: maps k_node to mo (the shared output node in G)
-//     let to_l = BHypMorphism::new(
-//         k.clone(),
-//         g.clone(),
-//         [(k_node, mo)].into_iter().collect(),
-//         HashMap::new(),
-//     ).unwrap();
-
-//     // K -> M: maps k_node to m_out (the output node in M)
-//     let to_r = BHypMorphism::new(
-//         k.clone(),
-//         m.clone(),
-//         [(k_node, m_out)].into_iter().collect(),
-//         HashMap::new(),
-//     ).unwrap();
-
-//     let shared_span_for_copy = Span {
-//         left: g.clone(),
-//         middle: k.clone(),
-//         right: m.clone(),
-//         to_l,
-//         to_r,
-//     };
-
-//     // Verify out_degree for copying (should be 2: G1 and G2 edges)
-//     let n = g.out_degree(mo);
-//     assert_eq!(n, 2);
-
-//     // PATH 1: copy then substitute
-//     // copy_subhypergraph(g, m, shared_span) - copies M at shared output node mo
-//     let gm_copied = copy_subhypergraph(&g, &m, shared_span_for_copy).unwrap();
-
-//     assert_eq!(gm_copied.edges().len(), 4); // original 2 edges + 2 copies of M
-//     assert_eq!(gm_copied.nodes().len(), 7);
-
-//     // gm_copied should now have 2 copies of M
-//     // Create empty shared span for substitution
-//     let empty_k = BHyp::new();
-//     let empty_to_gm = BHypMorphism::new(empty_k.clone(), gm_copied.clone(), HashMap::new(), HashMap::new()).unwrap();
-//     let empty_to_t = BHypMorphism::new(empty_k.clone(), t.clone(), HashMap::new(), HashMap::new()).unwrap();
-    
-//     let shared_span_for_subst_copied = Span {
-//         left: gm_copied.clone(),
-//         middle: empty_k.clone(),
-//         right: t.clone(),
-//         to_l: empty_to_gm.clone(),
-//         to_r: empty_to_t.clone(),
-//     };
-
-//     let gm_copied_with_interface = BHyp_with_interface::from_bhyp(gm_copied.clone());
-//     let path1_result = apply_substitution(&gm_copied_with_interface, &subst, &shared_span_for_subst_copied).unwrap();
-
-//     assert_eq!(path1_result.bhyp().edges().len(), 4); // original 2 edges + 2 copies of T
-//     assert_eq!(path1_result.bhyp().nodes().len(), 8); // todo: fix, free of T got copied
-
-//     // PATH 2: substitute then copy
-//     // apply_substitution(g, subst, shared_span) - replaces single M with T
-//     let empty_to_g = BHypMorphism::new(
-//         empty_k.clone(), 
-//         g.clone(), 
-//         HashMap::new(), 
-//         HashMap::new()).unwrap();
-    
-//     let shared_span_for_subst = Span {
-//         left: g.clone(),
-//         middle: empty_k.clone(),
-//         right: t.clone(),
-//         to_l: empty_to_g,
-//         to_r: empty_to_t.clone(),
-//     };
-
-//     let g_with_interface = BHyp_with_interface::from_bhyp(g.clone());
-//     let g_substituted = apply_substitution(&g_with_interface, &subst, &shared_span_for_subst).unwrap();
-//     let g_subst_bhyp = g_substituted.bhyp();
-
-//     assert_eq!(g_subst_bhyp.edges().len(), 3); // original 2 edges, M replaced by T
-//     assert_eq!(g_subst_bhyp.nodes().len(), 7); // original
-
-//     // Find t_out in g_substituted (the target of the T-labeled edge)
-//     let t_edge_in_gs = g_subst_bhyp.edges().iter().find(|&e| {
-//         g_subst_bhyp.get_label(*e) == Some(&Label::Symbol("T".to_string()))
-//     }).unwrap();
-//     let t_out_in_gs = g_subst_bhyp.get_targets(*t_edge_in_gs).unwrap()[0];
-
-// assert_eq!(
-//     g_subst_bhyp.out_degree(t_out_in_gs),
-//     2,
-//     "T output was not glued to old M output / mo"
-// );
-
-
-//     // Create shared span for copying T in substituted graph
-//     let mut k_t = BHyp::new();
-//     let k_t_node = k_t.add_node();
-
-//     let to_l_t = BHypMorphism::new(
-//         k_t.clone(),
-//         g_subst_bhyp.clone(),
-//         [(k_t_node, t_out_in_gs)].into_iter().collect(),
-//         HashMap::new(),
-//     ).unwrap();
-
-//     let to_r_t = BHypMorphism::new(
-//         k_t.clone(),
-//         t.clone(),
-//         [(k_t_node, t_out)].into_iter().collect(),
-//         HashMap::new(),
-//     ).unwrap();
-
-//     let shared_span_for_copy_t = Span {
-//         left: g_subst_bhyp.clone(),
-//         middle: k_t,
-//         right: t.clone(),
-//         to_l: to_l_t,
-//         to_r: to_r_t,
-//     };
-
-//     // copy_subhypergraph(g_substituted, t, shared_span)
-//     let path2_result = copy_subhypergraph(&g_subst_bhyp, &t, shared_span_for_copy_t).unwrap();
-    
-//     assert_eq!(path2_result.edges().len(), 4); // original 2 edges + 2 copies of T
-//     assert_eq!(path2_result.nodes().len(), 8); // todo: fix, free of T got copied
-
-//     // assert results are isomorphic
-//     assert!(are_isomorphic(&path1_result.bhyp(), &path2_result));
-// }
 
 }
